@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "alpha-ess",
-    "version": "4.1.0",
+    "version": "4.2.0",
     "news": {
+      "4.2.0": {
+        "en": "**Breaking change:** Renamed `Wallbox_Current.Current` to `Household_Current.Current` and corrected its description; the obsolete folder is deleted automatically\nAdapter requires Node.js 22 or newer\nAdded Node.js 26 tests and updated development tooling\nImproved setup, configuration, data point, and troubleshooting documentation\nImproved the configuration layout on small screens",
+        "de": "**Wichtige Änderung: ** `Wallbox_Current.Current` in `Household_Current.Current` umbenannt und die Beschreibung korrigiert; der veraltete Ordner wird automatisch gelöscht\nAdapter benötigt Node.js 22 oder neuer\nNode.js 26 Tests und neue Entwicklungstools hinzugefügt\nVerbesserte Dokumentation zu Setup, Konfiguration, Datenpunkt und Fehlerbehebung\nDas Layout auf kleinen Bildschirmen wurde verbessert",
+        "ru": "**Критическое изменение: ** Переименовал «Wallbox_Current.Current` в `Household_Current.Current` и исправил его описание; устаревшая папка автоматически удаляется\nДля адаптера требуется Node.js 22 или новее\nДобавлены 26 тестов Node.js и обновлены инструменты разработки\nУлучшенная документация по установке, конфигурации, точкам данных и устранению неполадок\nУлучшена компоновка конфигурации на небольших экранах",
+        "pt": "**Alteração importante: ** Renomeou `Wallbox_Current.Current` para `Household_Current.Current` e corrigiu sua descrição; a pasta obsoleta é excluída automaticamente\nO adaptador exige Node.js 22 ou maior\nAdicionou testes Node.js 26 e atualizou a ferramenta\nDocumentação aprimorada de instalação, data point e solução de problemas\nMelhorou a configuração em telas pequenas",
+        "nl": "**Belangrijke wijziging: ** Heeft `Wallbox_Current.Current` hernoemd naar `Household_Current.Current` en de beschrijving gecorrigeerd; de verouderde map wordt automatisch verwijderd\nVoor de adapter is Node.js 22 of hoger vereist\n26 tests van Node.js en bijgewerkte ontwikkeltools toegevoegd\nVerbeterde documentatie voor installatie, configuratie, datapunt en probleemoplossing\nDe indeling van de configuratie op kleine schermen verbeterd",
+        "fr": "**Dernière modification :** A renommé `Wallbox_Current.Current` en `Household_Current.Current` et sa description a été corrigée ; le dossier obsolète est automatiquement supprimé\nL'adaptateur nécessite Node.js 22 ou plus\nAjout de 26 tests sur Node.js et d'outils de développement mis à jour\nConfiguration, point de données et documentation de dépannage améliorés\nAmélioration de la configuration sur les petits écrans",
+        "it": "**Ultima modifica: ** Rinominato `Wallbox_Current` in `Household_Current` e corretta la descrizione; la cartella obsoleta viene eliminata automaticamente\nL'adattatore richiede Node.js 2 o più\nNode.js ha aggiunto 26 test e tool di sviluppo\nDocumentazione migliorata su setup, configurazione, data point e risoluzione problemi\nÈ stata migliorata la configurazione su schermi piccoli",
+        "es": "**Cambio de última hora: ** Cambió el nombre de `Wallbox_Current.Current` por `Household_Current.Current` y se corrigió su descripción; la carpeta obsoleta se elimina automáticamente\nEl adaptador requiere Node.js 22 o más\nSe han añadido 26 pruebas de Node.js y se han actualizado\nDocumentación mejorada de montaje, puntos de datos y solución de problemas\nMejoró el diseño de la configuración en pantallas pequeñas",
+        "pl": "**Przerwana zmiana: ** Zmiana nazwy `Wallbox_Current.Current` na `Household_Current.Current` i poprawiona jego opis; przestarzały folder jest usuwany automatycznie\nAdapter wymaga pliku Node.js 22 lub nowszego\nDodano testy Node.js 26 i zaktualizowane narzędzia programistyczne\nUlepszona konfiguracja, konfiguracja, punkt danych i dokumentacja rozwiązywania problemów\nPoprawiono układ konfiguracji na małych ekranach",
+        "uk": "**Порушення зміни: ** Перейменовано `Wallbox_Current.Current` на `Household_Current.Current` і виправлено її опис; застаріла папка видаляється автоматично\nАдаптер вимагає Node.js 22 або новішої версії\nДодано тести Node.js 26 і оновлені інструменти розробки\nПокращена документація щодо налаштування, конфігурації, точки даних та усунення неполадок\nПокращено компонування конфігурації на невеликих екранах",
+        "zh-cn": "**重大更改：** 将 `Wallbox_Current.Current` 重命名为 `Household_Current.Current.Current` 并更正了其描述；过时的文件夹被自动删除\n适配器需要 Node.js 22 或更高版本\n添加了 Node.js 26 个测试并更新了开发工具\n改进了设置、配置、数据点和故障排除文档\n改进了小屏幕上的配置布局"
+      },
       "4.1.0": {
         "en": "Read and write Household Current",
         "de": "Lesen und Schreiben von Household Current (Haushaltsstrom)",
@@ -80,19 +93,6 @@
         "pl": "Dostarczanie informacji systemowych (GetesList)",
         "uk": "Забезпечити інформацію про систему (getEssList)",
         "zh-cn": "提供系统信息m数据( getEsList)"
-      },
-      "2.1.6": {
-        "en": "Migrated to ESLint 9",
-        "de": "Zu ESLint 9 migriert",
-        "ru": "Migrated to ESLint 9",
-        "pt": "Migrado para ESLint 9",
-        "nl": "Verplaatst naar ESLint 9",
-        "fr": "Migrées à ESLint 9",
-        "it": "Migrato a ESLint 9",
-        "es": "Migrated to ESLint 9",
-        "pl": "Migrant to ESLint 9",
-        "uk": "Міграція до ESLint 9",
-        "zh-cn": "迁移到 ESLint 9"
       }
     },
     "titleLang": {
