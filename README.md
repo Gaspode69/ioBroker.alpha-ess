@@ -60,7 +60,7 @@ The application secret is stored as an encrypted and protected native setting by
 | Discharging settings | minutes | Discharging schedule and cutoff SOC; minimum interval: 1 minute |
 | Summary data | minutes | Statistical summaries; minimum interval: 5 minutes |
 | Wallbox data | minutes | Wallbox status and start/stop control; minimum interval: 1 minute |
-| Wallbox current | seconds | Wallbox current setting; minimum interval: 10 seconds |
+| Household Current | seconds | Household current setting; minimum interval: 10 seconds |
 | Update unchanged states | — | Writes a new state update even when the value did not change |
 
 Short intervals create more cloud requests. Use the longest interval that is suitable for the automation and observe the limits of the Alpha ESS Open API.
@@ -79,7 +79,7 @@ Enabled and supported data groups appear below `alpha-ess.<instance>`:
 | `Settings_Discharge` | Discharging periods and cutoff SOC | All settings in this folder |
 | `Summary` | Daily, monthly, yearly, and total statistics | — |
 | `Wallbox` | Serial number, model, status, and charging control | `Charging_Start`, `Charging_Stop` |
-| `Wallbox_Current` | Household current setting for the wallbox | Current setting |
+| `Household_Current` | Household Current setting | `Current` |
 
 Folders and states are created only when the corresponding endpoint is enabled and the API returns the attribute. Unsupported or disabled states may therefore be absent.
 
@@ -87,7 +87,9 @@ Folders and states are created only when the corresponding endpoint is enabled a
 
 Write to a writable state with acknowledgement (`ack`) set to `false`, as ioBroker does for changes made in the Objects view or by `setState(id, value, false)`. The adapter sends the complete settings group to Alpha ESS and reads the values back after the request. Avoid several concurrent writes to values in the same group.
 
-Wallbox support currently handles one wallbox per Alpha ESS system. Before automating charging or current changes, verify the accepted range and behavior for the installed wallbox model.
+Wallbox support currently handles one wallbox per Alpha ESS system. Before automating charging, verify the accepted range and behavior for the installed wallbox model.
+
+The `Household_Current.Current` state represents **Household Current**. When migrating from a version before 4.2.0, the adapter deletes the obsolete `Wallbox_Current` folder and its states on startup. Update scripts and visualizations that use `Wallbox_Current.Current` to use `Household_Current.Current`. The existing activation and polling interval settings are retained.
 
 ## State quality
 
@@ -125,6 +127,7 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 
 ## Changelog
 ### **WORK IN PROGRESS**
+- (Gaspode) **Breaking change:** Renamed `Wallbox_Current.Current` to `Household_Current.Current` and corrected its description; the obsolete folder is deleted automatically
 - (Gaspode) Adapter requires Node.js 22 or newer
 - (Gaspode) Added Node.js 26 tests and updated development tooling
 - (Gaspode) Improved setup, configuration, data point, and troubleshooting documentation
@@ -132,7 +135,7 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 
 ### 4.1.0 (2026-02-14)
 
-- (Gaspode) Read and write wallbox current
+- (Gaspode) Read and write Household Current (originally described as wallbox current)
 
 ### 4.0.0 (2025-11-01)
 

@@ -771,8 +771,8 @@ class OpenAPI {
                 ],
             },
             {
-                Group: 'Wallbox_Current',
-                fnct: this.getWallboxCurrentData.bind(this),
+                Group: 'Household_Current',
+                fnct: this.getHouseholdCurrentData.bind(this),
                 writeFnct: this.writeConfigInfo.bind(this),
                 writeTimeoutIntervalInS: 0,
                 requestName: 'setEvChargerCurrentsBySn',
@@ -784,7 +784,7 @@ class OpenAPI {
                         alphaAttrName: 'currentsetting',
                         role: 'level.current',
                         id: 'Current',
-                        name: 'Wallbox household current setting',
+                        name: 'Household Current setting',
                         type: 'number',
                         unit: 'A',
                         writeable: true,
@@ -1083,7 +1083,7 @@ class OpenAPI {
     /**
      * @param group Group name
      */
-    async getWallboxCurrentData(group) {
+    async getHouseholdCurrentData(group) {
         try {
             await this.adapter.stopGroupTimeout(group);
 
@@ -1460,9 +1460,10 @@ class AlphaEss extends utils.Adapter {
             if (await this.isMigrationNecessary()) {
                 this.log.info('States will be migrated.');
 
-                // Remove no longer supported groups:
-                await this.delObjectAsync('Settings', { recursive: true });
-                await this.delObjectAsync('StatisticsToday', { recursive: true });
+                // Remove no longer supported groups, including the pre-4.2.0 current group.
+                for (const group of ['Settings', 'StatisticsToday', 'Wallbox_Current']) {
+                    await this.delObjectAsync(group, { recursive: true });
+                }
             }
 
             if (this.config.appID && this.config.appSecret && this.config.systemId) {
@@ -1734,8 +1735,8 @@ class AlphaEss extends utils.Adapter {
             }
             if (vParts.length >= 3) {
                 const major = Number.parseInt(vParts[0]);
-                //const minor = Number.parseInt(vParts[1]);
-                if (major >= 3) {
+                const minor = Number.parseInt(vParts[1]);
+                if (major > 4 || (major === 4 && minor >= 2)) {
                     return false;
                 }
             }

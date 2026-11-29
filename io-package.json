@@ -4,17 +4,17 @@
     "version": "4.1.0",
     "news": {
       "4.1.0": {
-        "en": "Read and write wallbox current",
-        "de": "Lesen und schreiben der Wallbox Stromvotgabee",
-        "ru": "Читать и писать Wallbox Current",
-        "pt": "Ler e escrever o wallbox actual",
-        "nl": "Wallbox stroom lezen en schrijven",
-        "fr": "Lecture et écriture du courant wallbox",
-        "it": "Leggere e scrivere la corrente wallbox",
-        "es": "Leer y escribir corriente de caja de pared",
-        "pl": "Odczyt i zapis prądu tapety",
-        "uk": "Читання та написати струмок",
-        "zh-cn": "读写壁框当前"
+        "en": "Read and write Household Current",
+        "de": "Lesen und Schreiben von Household Current (Haushaltsstrom)",
+        "ru": "Чтение и запись Household Current (тока домохозяйства)",
+        "pt": "Ler e escrever Household Current (corrente doméstica)",
+        "nl": "Household Current (huishoudstroom) lezen en schrijven",
+        "fr": "Lecture et écriture de Household Current (courant domestique)",
+        "it": "Lettura e scrittura di Household Current (corrente domestica)",
+        "es": "Leer y escribir Household Current (corriente doméstica)",
+        "pl": "Odczyt i zapis Household Current (prądu domowego)",
+        "uk": "Читання та запис Household Current (струму домогосподарства)",
+        "zh-cn": "读取和写入 Household Current（家庭电流）"
       },
       "4.0.0": {
         "en": "Update dependencies, Node.js version 20 or later is now required",
