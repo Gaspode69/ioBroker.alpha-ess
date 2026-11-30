@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "alpha-ess",
-    "version": "4.2.0",
+    "version": "4.2.1",
     "news": {
+      "4.2.1": {
+        "en": "Migrated translation files to the short i18n format\nAdded a link to the older changelog",
+        "de": "Übersetzungsdateien ins Kurzformat i18n migriert\nLink zum älteren Changelog hinzugefügt",
+        "ru": "Перенесены файлы перевода в короткий формат i18n\nДобавлена ссылка на старый список изменений",
+        "pt": "Arquivos de tradução migrados para o formato i18n\nAdição de um link ao antigo changelog",
+        "nl": "Vertaalbestanden gemigreerd naar het korte i18n-formaat\nEen link toegevoegd naar het oudere changelog",
+        "fr": "Fichiers de traduction migrés au format court i18n\nAjout d'un lien vers l'ancien changelog",
+        "it": "File di traduzione migrati al formato breve i18n\nAggiunto un link al vecchio changelog",
+        "es": "Migró los archivos de traducción al formato i18n corto\nAñadió un enlace a la antigua lista",
+        "pl": "Przemigrowane pliki tłumaczenia do krótkiego formatu i18n\nDodano link do starszego dziennika zmian",
+        "uk": "Переміщені файли перекладу в короткий формат i18n\nДодано посилання на старий журнал змін",
+        "zh-cn": "将翻译文件迁移到短 i18n 格式\n添加了指向旧更新日志的链接"
+      },
       "4.2.0": {
         "en": "**Breaking change:** Renamed `Wallbox_Current.Current` to `Household_Current.Current` and corrected its description; the obsolete folder is deleted automatically\nAdapter requires Node.js 22 or newer\nAdded Node.js 26 tests and updated development tooling\nImproved setup, configuration, data point, and troubleshooting documentation\nImproved the configuration layout on small screens",
         "de": "**Wichtige Änderung: ** `Wallbox_Current.Current` in `Household_Current.Current` umbenannt und die Beschreibung korrigiert; der veraltete Ordner wird automatisch gelöscht\nAdapter benötigt Node.js 22 oder neuer\nNode.js 26 Tests und neue Entwicklungstools hinzugefügt\nVerbesserte Dokumentation zu Setup, Konfiguration, Datenpunkt und Fehlerbehebung\nDas Layout auf kleinen Bildschirmen wurde verbessert",
@@ -80,19 +93,6 @@
         "pl": "Zapewnia możliwość odczytu danych o mocy pseudo-realtime za pomocą funkcji API getTodayPowerBySn. Funkcja ta jest przydatna dla systemów, którym brakuje \"wsparcia danych w czasie rzeczywistym\". Po aktywowaniu dane są pobierane co 5 minut i przechowywane w folderze \"Najnowsze\".",
         "uk": "Забезпечує можливість читати дані псевдореального часу за допомогою функції API getTodayPowerBySn. Ця функція є корисною для систем, які не мають підтримки загальних даних. При активації дані подаються кожні 5 хвилин і зберігаються в папці \"Відсоток\".",
         "zh-cn": "提供使用API函数get TodayPowerBySn读取伪实时功率数据的能力. 这个特性对于缺乏\"实时数据支持\"的系统是有用的. 当启动时,数据每5分钟获取一次,并存储在\"Recent\"文件夹中."
-      },
-      "2.2.0": {
-        "en": "Provide system information data (getEssList)",
-        "de": "Lesen von System-Informationsdaten (getEssList)",
-        "ru": "Предоставление системных информационных данных (getEssList)",
-        "pt": "Fornecer dados do sistema de infom (getEssList)",
-        "nl": "Geef systeeminformatiemgegevens (getEssList)",
-        "fr": "Fournir des informations sur le système (getEssList)",
-        "it": "Fornire dati informativi del sistema (getEssList)",
-        "es": "Proporcione datos del sistema (getEssList)",
-        "pl": "Dostarczanie informacji systemowych (GetesList)",
-        "uk": "Забезпечити інформацію про систему (getEssList)",
-        "zh-cn": "提供系统信息m数据( getEsList)"
       }
     },
     "titleLang": {

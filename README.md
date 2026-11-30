@@ -126,7 +126,7 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 **All product and company names or logos are trademarks™ or registered® trademarks of their respective holders. Use of them does not imply any affiliation with or endorsement by them or any associated subsidiaries! This personal project is maintained in spare time and has no business goal.**
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 4.2.1 (2026-11-30)
 
 - (Gaspode) Migrated translation files to the short i18n format
 - (Gaspode) Added a link to the older changelog
@@ -149,11 +149,6 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 ### 3.0.1 (2024-12-22)
 
 - (Gaspode) Optimizations of reading pseudo-realtime power data for slow systems
-
-### 3.0.0 (2024-12-21)
-
-- (Gaspode) **Breaking Change:** Renamed state "Charging_period 1_end" to "Charging_period_1_end"
-- (Gaspode) Optimizations in configuration dialog
 
 For older changes, see [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

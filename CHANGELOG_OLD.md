@@ -1,4 +1,9 @@
 # Older changes
+## 3.0.0 (2024-12-21)
+
+- (Gaspode) **Breaking Change:** Renamed state "Charging_period 1_end" to "Charging_period_1_end"
+- (Gaspode) Optimizations in configuration dialog
+
 ## 2.3.0 (2024-12-20)
 
 - (Gaspode) Provides the ability to read pseudo-realtime power data using the API function getTodayPowerBySn. This feature is useful for systems that lack "realtime data support." When activated, data is fetched every 5 minutes and stored in the "Recent" folder.
