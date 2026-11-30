@@ -1,0 +1,21 @@
+{
+    "Alpha ESS System ID": "Alpha ESS-systeem-ID",
+    "Get recent power data every 5 minutes (for systems with no realtime data)": "Ontvang elke 5 minuten recente stroomgegevens (voor systemen zonder realtime gegevensondersteuning)",
+    "Interval to read charging settings": "Interval om laadinstellingen te lezen",
+    "Interval to read discharging settings": "Interval om ontlaadinstellingen te lezen",
+    "Interval to read energy data": "Interval om energiegegevens te lezen [min]",
+    "Interval to read realtime data": "Interval om realtime gegevens te lezen [s]",
+    "Interval to read settings data": "Interval om instellingsgegevens te lezen [min]",
+    "Interval to read statistical data (today)": "Interval om statistische gegevens te lezen (vandaag) [min]",
+    "Interval to read summary data": "Interval om samenvattingsgegevens te lezen [min]",
+    "Interval to read system information data": "Interval voor het lezen van systeeminformatiegegevens [s]",
+    "Interval to read wallbox current data": "Interval voor het lezen van Household Current (huishoudstroom) [sec]",
+    "Interval to read wallbox data": "Interval voor het lezen van wallbox-gegevens [min]",
+    "Password": "Wachtwoord",
+    "Personal APP ID": "Persoonlijke applicatie-ID",
+    "Personal APP Secret": "Persoonlijk toepassingsgeheim",
+    "Sorry. Closed API currently not supported!": "Sorry. Gesloten API momenteel niet ondersteund vanwege wijzigingen door Alpha-ESS!",
+    "Update unchanged states": "Update ongewijzigde statussen",
+    "Username": "Gebruikersnaam",
+    "alpha-ess adapter settings": "Adapterinstellingen voor alpha-ess"
+}

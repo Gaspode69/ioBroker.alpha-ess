@@ -1,0 +1,21 @@
+{
+    "Alpha ESS System ID": "Alpha ESS System ID",
+    "Get recent power data every 5 minutes (for systems with no realtime data)": "Get recent power data every 5 minutes (for systems with no realtime data support)",
+    "Interval to read charging settings": "Interval to read charging settings [min]",
+    "Interval to read discharging settings": "Interval to read discharging settings [min]",
+    "Interval to read energy data": "Interval to read energy data [min]",
+    "Interval to read realtime data": "Interval to read realtime data [s]",
+    "Interval to read settings data": "Interval to read settings data [min]",
+    "Interval to read statistical data (today)": "Interval to read statistical data (today) [min]",
+    "Interval to read summary data": "Interval to read summary data [min]",
+    "Interval to read system information data": "Interval to read system information data [s]",
+    "Interval to read wallbox current data": "Interval to read Household Current [sec]",
+    "Interval to read wallbox data": "Interval to read wallbox data [min]",
+    "Password": "Password",
+    "Personal APP ID": "Personal Application ID",
+    "Personal APP Secret": "Personal Application Secret",
+    "Sorry. Closed API currently not supported!": "Sorry. Closed API currently not supported due to changes by Alpha-ESS!",
+    "Update unchanged states": "Update unchanged states",
+    "Username": "Username",
+    "alpha-ess adapter settings": "Adapter settings for alpha-ess"
+}

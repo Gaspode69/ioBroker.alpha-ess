@@ -1,0 +1,21 @@
+{
+    "Alpha ESS System ID": "Ідентифікатор системи Alpha ESS",
+    "Get recent power data every 5 minutes (for systems with no realtime data)": "Отримувати останні дані про живлення кожні 5 хвилин (для систем без підтримки даних у реальному часі)",
+    "Interval to read charging settings": "Інтервал зчитування параметрів заряджання",
+    "Interval to read discharging settings": "Інтервал зчитування параметрів розрядки",
+    "Interval to read energy data": "Інтервал зчитування даних про енергію [хв]",
+    "Interval to read realtime data": "Інтервал читання даних у реальному часі [с]",
+    "Interval to read settings data": "Інтервал зчитування даних налаштувань [хв]",
+    "Interval to read statistical data (today)": "Інтервал читання статистичних даних (сьогодні) [хв]",
+    "Interval to read summary data": "Інтервал читання підсумкових даних [хв.]",
+    "Interval to read system information data": "Інтервал читання системної інформації [с]",
+    "Interval to read wallbox current data": "Інтервал зчитування Household Current (струму домогосподарства) [sec]",
+    "Interval to read wallbox data": "Інтервал зчитування даних Wallbox [хв]",
+    "Password": "Пароль",
+    "Personal APP ID": "Персональний ID програми",
+    "Personal APP Secret": "Особистий секрет програми",
+    "Sorry. Closed API currently not supported!": "вибач Закритий API наразі не підтримується через зміни Alpha-ESS!",
+    "Update unchanged states": "Оновити незмінні стани",
+    "Username": "Ім'я користувача",
+    "alpha-ess adapter settings": "Налаштування адаптера для alpha-ess"
+}
