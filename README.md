@@ -132,8 +132,7 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 **All product and company names or logos are trademarks™ or registered® trademarks of their respective holders. Use of them does not imply any affiliation with or endorsement by them or any associated subsidiaries! This personal project is maintained in spare time and has no business goal.**
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 4.3.0 (2026-12-06)
 
 - (Gaspode) Fixed misleading watchdog warnings and competing state writes during slow database operations
 - (Gaspode) Added polling progress monitoring and recovery after one hour without progress, with automatic restarts limited to once per hour across process restarts
@@ -158,10 +157,6 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 ### 4.0.0 (2025-11-01)
 
 - (Gaspode) Update dependencies, Node.js version 20 or later is now required
-
-### 3.0.1 (2024-12-22)
-
-- (Gaspode) Optimizations of reading pseudo-realtime power data for slow systems
 
 For older changes, see [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

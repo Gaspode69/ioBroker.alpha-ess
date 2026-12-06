@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "alpha-ess",
-    "version": "4.2.1",
+    "version": "4.3.0",
     "news": {
+      "4.3.0": {
+        "en": "Fixed misleading watchdog warnings and competing state writes during slow database operations\nAdded polling progress monitoring and recovery after one hour without progress, with automatic restarts limited to once per hour across process restarts\nAdded `Recent.Battery_power` for API attribute `pbat`",
+        "de": "Irreführende Watchdog-Warnungen und Statusmeldungen bei langsamem Datenbankbetrieb behoben\nÜberwachung des Abfragefortschritts und Wiederherstellung nach einer Stunde ohne Fortschritt hinzugefügt.\n`recent.battery_power` für API-Attribut `pbat` hinzugefügt",
+        "ru": "Исправлены вводящие в заблуждение предупреждения контрольных органов и конкурирующие записи состояний во время медленных операций с базой данных\nДобавлен мониторинг хода опроса, мониторинг и восстановление после одного часа отсутствия прогресса, при этом автоматический перезапуск при повторном запуске процесса ограничен одним раз в час\nДобавлен `recent.battery_power` для атрибута API `pbat`",
+        "pt": "Corrigidos avisos enganosos e gravações de estado concorrentes em operações lentas de banco de dados\nFoi adicionado o monitoramento e a recuperação após uma hora sem progresso, com reinicializações automáticas limitadas a uma vez por hora\nAdicionado o atributo `pbat` da API `recent.battery_power`",
+        "nl": "Misleidende waarschuwingen van de waakhonden en concurrerende staatsgegevens opgelost tijdens langzame databasebewerkingen\nVoortgangsbewaking en herstel van de peilingen toegevoegd na een uur zonder voortgang, met automatische herstarts die beperkt zijn tot één keer per uur tijdens het opnieuw opstarten van het proces\n`Recent.Battery_Power` toegevoegd voor API-attribuut `pbat`",
+        "fr": "Correction d'alertes trompeuses et d'écritures d'états concurrentes en cas de lenteur des bases de données\nAjout du suivi de la progression des sondages et de la reprise après une heure d'inactivité, avec des redémarrages automatiques limités à une fois par heure\nAjout de « Recent.Battery_Power » pour l'API « pbat »",
+        "it": "Risolti avvisi fuorvianti e scritture di stato concorrenti durante operazioni lente sul database\nAggiunto il monitoraggio e il ripristino dei sondaggi dopo un'ora senza progressi, con riavvii automatici limitati a una volta all'ora\nAggiunto `Recent.battery_power` per l'API `pbat`",
+        "es": "Se corrigieron las advertencias engañosas de vigilancia y las escrituras estatales competidoras durante operaciones lentas\nSe añadió el seguimiento del progreso y la recuperación tras una hora sin progreso, con reinicios automáticos limitados a una vez por hora en todos los reinicios del proceso\nSe ha añadido Recent.BATTERY_POWER para el atributo API pbat",
+        "pl": "Naprawiono wprowadzające w błąd ostrzeżenia strażnika i konkurencyjne zapisy stanów podczas powolnych operacji bazy danych\nDodano monitorowanie postępu ankietowania i odzyskiwanie po godzinie bez postępu, z automatycznym ponownym uruchomieniem ograniczonym do raz na godzinę podczas restartów procesu\nDodano `recent.battery_power` dla atrybutu API `pbat`",
+        "uk": "Виправлені оманливі попередження сторожових собак та записи конкуруючих станів під час повільних операцій бази даних\nДодано моніторинг та відновлення прогресу опитування через одну годину без прогресу, автоматичне перезавантаження обмежене одним раз на годину протягом перезапуску процесу\nДодано `Recent.battery_power` для атрибута API `pbat`",
+        "zh-cn": "修复了缓慢数据库操作期间的误导性监视程序警告和竞争状态写入问题\n增加了轮询进度监控和一小时无进展后恢复功能，流程重启后自动重启限制为每小时一次\n为 API 属性 `pbat` 添加了 `recent.battery_power`"
+      },
       "4.2.1": {
         "en": "Migrated translation files to the short i18n format\nAdded a link to the older changelog",
         "de": "Übersetzungsdateien ins Kurzformat i18n migriert\nLink zum älteren Changelog hinzugefügt",
@@ -80,19 +93,6 @@
         "pl": "* *Break Change:* * Zmiana nazwy państwa \"Charging_period 1_end\" na \"Charging_period_1_end\" \nOptymalizacja w oknie konfiguracji",
         "uk": "** Зміна маршруту:** Перейменований стан \"Charging_period 1_end\" до \"Charging_period_1_end\"\nОптимізація в діалоговому вікні конфігурації",
         "zh-cn": "** 产生变化:** 将状态“ Charging_周期1_期末” 改为“ Charging_周期1_期末”\n配置对话框中的优化"
-      },
-      "2.3.0": {
-        "en": "Provides the ability to read pseudo-realtime power data using the API function getTodayPowerBySn. This feature is useful for systems that lack \"realtime data support.\" When activated, data is fetched every 5 minutes and stored in the \"Recent\" folder.",
-        "de": "Bietet die Möglichkeit, pseudo-realtime Leistungsdaten mit der API-Funktion getTodayPowerBySn zu lesen. Diese Funktion ist nützlich für Systeme, die keinen \"Realtime Data Support\" haben. Wenn aktiviert, werden alle 5 Minuten Daten gelesen und im Ordner \"Recent\" gespeichert.",
-        "ru": "Предоставляет возможность чтения псевдо-в реальном времени данных питания с использованием функции API getTodayPowerBySn. Эта функция полезна для систем, которые не имеют «поддержки данных в реальном времени». При активации данные загружаются каждые 5 минут и хранятся в папке «Recent».",
-        "pt": "Fornece a capacidade de ler dados de energia pseudo-realtime usando a função API getTodayPowerBySn. Esse recurso é útil para sistemas que não possuem \"apoio de dados em tempo real\". Quando ativado, os dados são obtidos a cada 5 minutos e armazenados na pasta \"Recente\".",
-        "nl": "Biedt de mogelijkheid om pseudo-realtime power data te lezen met behulp van de API-functie krijgenTodayPowerBySn. Deze functie is nuttig voor systemen die geen \"realtime data support\" hebben. Wanneer geactiveerd, worden de gegevens elke 5 minuten opgehaald en opgeslagen in de \"Recent\" map.",
-        "fr": "Fournit la possibilité de lire des données de puissance pseudo-réel en utilisant la fonction API getTodayPowerBySn. Cette fonctionnalité est utile pour les systèmes qui manquent de « support de données en temps réel ». Une fois activé, les données sont récupérées toutes les 5 minutes et stockées dans le dossier \"Récent\".",
-        "it": "Fornisce la capacità di leggere i dati di potenza pseudo-realtime utilizzando la funzione API getTodayPowerBySn. Questa funzione è utile per i sistemi che mancano di \"supporto dati realtime\". Quando si attiva, i dati vengono recuperati ogni 5 minuti e memorizzati nella cartella \"Recent\".",
-        "es": "Proporciona la capacidad de leer datos de energía pseudo-realtime usando la función API getTodayPowerBySn. Esta característica es útil para sistemas que carecen de \"apoyo de datos en tiempo real\". Cuando se activa, los datos se recogen cada 5 minutos y se almacenan en la carpeta \"Recent\".",
-        "pl": "Zapewnia możliwość odczytu danych o mocy pseudo-realtime za pomocą funkcji API getTodayPowerBySn. Funkcja ta jest przydatna dla systemów, którym brakuje \"wsparcia danych w czasie rzeczywistym\". Po aktywowaniu dane są pobierane co 5 minut i przechowywane w folderze \"Najnowsze\".",
-        "uk": "Забезпечує можливість читати дані псевдореального часу за допомогою функції API getTodayPowerBySn. Ця функція є корисною для систем, які не мають підтримки загальних даних. При активації дані подаються кожні 5 хвилин і зберігаються в папці \"Відсоток\".",
-        "zh-cn": "提供使用API函数get TodayPowerBySn读取伪实时功率数据的能力. 这个特性对于缺乏\"实时数据支持\"的系统是有用的. 当启动时,数据每5分钟获取一次,并存储在\"Recent\"文件夹中."
       }
     },
     "titleLang": {

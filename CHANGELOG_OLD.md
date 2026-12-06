@@ -1,4 +1,8 @@
 # Older changes
+## 3.0.1 (2024-12-22)
+
+- (Gaspode) Optimizations of reading pseudo-realtime power data for slow systems
+
 ## 3.0.0 (2024-12-21)
 
 - (Gaspode) **Breaking Change:** Renamed state "Charging_period 1_end" to "Charging_period_1_end"
