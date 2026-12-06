@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const proxyquire = require('proxyquire').noCallThru();
+const { describe, it } = require('mocha');
 
 class MockAdapter {
     constructor() {
@@ -113,6 +114,36 @@ describe('Household Current migration', () => {
             endpoint: 'setEvChargerCurrentsBySn',
             body: { currentsetting: 20, sysSn: 'system' },
         });
+        assert.deepEqual(adapter.errors, []);
+    });
+});
+
+describe('Recent battery power', () => {
+    it('creates and updates Battery_power from the latest pbat value without skipped-object warnings', async () => {
+        const adapter = createAdapter();
+        const warnings = [];
+        adapter.log.warn = message => warnings.push(message);
+        const group = adapter.getStateInfoList().find(entry => entry.Group === 'Recent');
+        group.interval = 600;
+        let batteryPower = '-123.4';
+        adapter.openApi.getRequest = async () => ({
+            status: 200,
+            data: { data: [
+                { uploadTime: new Date(Date.now() - 300000).toISOString(), pbat: '999' },
+                { uploadTime: new Date().toISOString(), pbat: batteryPower },
+            ] },
+        });
+        await group.fnct('Recent');
+        const object = adapter.objects.get('Recent.Battery_power');
+        assert.equal(object.common.type, 'number');
+        assert.equal(object.common.role, 'value.power');
+        assert.equal(object.common.unit, 'W');
+        assert.deepEqual(adapter.states.get('Recent.Battery_power').val, { val: -123.4, q: 0 });
+        batteryPower = '456.7';
+        await group.fnct('Recent');
+        assert.deepEqual(adapter.states.get('Recent.Battery_power').val, { val: 456.7, q: 0 });
+        assert.ok(group.states.find(state => state.alphaAttrName === 'pbat').lastUpdateTs);
+        assert.deepEqual(warnings, []);
         assert.deepEqual(adapter.errors, []);
     });
 });

@@ -10,6 +10,8 @@ const utils = require('@iobroker/adapter-core');
 
 const crypto = require('node:crypto');
 const axios = require('axios');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const OA_BaseURI = 'https://openapi.alphaess.com/api';
 
@@ -17,6 +19,8 @@ const ReadAfterWriteTimeoutIntervalInS = 6;
 
 const REQUEST_TIMEOUT = 20000;
 const WATCHDOG_TIMER = 60000;
+const PROGRESS_TIMEOUT = 5 * 60000;
+const WATCHDOG_RESTART_INTERVAL = 60 * 60000;
 
 /**
  * Functions and definitions using the Alpha-ESS official "open" API.
@@ -246,6 +250,14 @@ class OpenAPI {
                         name: 'State of charge',
                         type: 'number',
                         unit: '%',
+                    },
+                    {
+                        alphaAttrName: 'pbat',
+                        role: 'value.power',
+                        id: 'Battery_power',
+                        name: 'Battery power',
+                        type: 'number',
+                        unit: 'W',
                     },
                     {
                         alphaAttrName: 'gridCharge',
@@ -1406,6 +1418,15 @@ class AlphaEss extends utils.Adapter {
         this.wrongCredentials = false;
 
         this.watchDogIntervalHandle = null;
+        this.stopping = false;
+        this.stateWrites = new Map();
+        this.stateOperationStarted = new Map();
+        this.watchDogPending = new Set();
+        this.watchDogStale = new Set();
+        this.stalledStateOperations = new Set();
+        this.pollProgress = new Map();
+        this.lastWatchdogRestart = null;
+        this.watchdogRecoveryDisabled = false;
 
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
@@ -1467,7 +1488,12 @@ class AlphaEss extends utils.Adapter {
             }
 
             if (this.config.appID && this.config.appSecret && this.config.systemId) {
+                this.watchDogIntervalHandle = this.setInterval(this.watchDogFunction, WATCHDOG_TIMER);
+                this.log.debug('Watchdog interval started!');
                 for (const gidx of Object.keys(this.getStateInfoList())) {
+                    if (this.stopping) {
+                        return;
+                    }
                     const groupInfo = this.getStateInfoList()[gidx];
 
                     if (groupInfo.isSchedule) {
@@ -1496,8 +1522,7 @@ class AlphaEss extends utils.Adapter {
                         }
                     }
                     if (this.config[groupInfo.enabledName]) {
-                        await this.setQualityForGroup(groupInfo.Group, 0x2);
-                        await groupInfo.fnct(groupInfo.Group);
+                        await this.runGroupPoll(groupInfo, true);
                     } else {
                         this.log.info(
                             `${groupInfo.Group} data disabled! Adapter won't fetch ${
@@ -1510,9 +1535,6 @@ class AlphaEss extends utils.Adapter {
             } else {
                 this.log.error("Open API: No appID, appSecret and/or system ID set! Adapter won't fetch any data.");
             }
-            this.watchDogIntervalHandle = this.setInterval(this.watchDogFunction, WATCHDOG_TIMER);
-            this.log.debug('Watchdog interval started!');
-
             await this.setState('info.version', `${this.version}`, true);
         } catch (e) {
             this.log.error(`onReady Exception occurred: ${e}`);
@@ -1526,18 +1548,10 @@ class AlphaEss extends utils.Adapter {
      */
     async onUnload(callback) {
         try {
-            // Clear all timers
+            this.stopPolling();
             for (const gidx of Object.keys(this.getStateInfoList())) {
                 const group = this.getStateInfoList()[gidx].Group;
-                this.stopGroupTimeout(group);
-                this.stopGroupWriteTimeout(group);
                 await this.setQualityForGroup(group, 0x12);
-            }
-
-            if (this.watchDogIntervalHandle) {
-                this.clearInterval(this.watchDogIntervalHandle);
-                this.watchDogIntervalHandle = null;
-                this.log.debug('Watchdog interval cleared!');
             }
 
             callback();
@@ -1673,13 +1687,17 @@ class AlphaEss extends utils.Adapter {
      * @param group Group name
      */
     startGroupTimeout(intervalInS, group) {
+        if (this.stopping) {
+            return;
+        }
         const gidx = this.getStateInfoList().findIndex(i => i.Group == group);
         const groupInfo = this.getStateInfoList()[gidx];
         if (!groupInfo.timeoutHandle) {
             const interval = this.calculateIntervalInMs(intervalInS, groupInfo);
             this.log.debug(`Timeout with interval ${interval} ms started for group ${group}`);
             groupInfo.timeoutHandle = this.setTimeout(() => {
-                groupInfo.fnct(group);
+                groupInfo.timeoutHandle = 0;
+                void this.runGroupPoll(groupInfo);
             }, interval);
         }
     }
@@ -1707,6 +1725,9 @@ class AlphaEss extends utils.Adapter {
      * @param updStateInfo Info object of the state
      */
     startGroupWriteTimeout(intervalInS, group, updState, updStateInfo) {
+        if (this.stopping) {
+            return;
+        }
         const gidx = this.getStateInfoList().findIndex(i => i.Group == group);
         if (!this.getStateInfoList()[gidx].writeTimeoutHandle) {
             const interval = intervalInS * 1000;
@@ -1752,6 +1773,10 @@ class AlphaEss extends utils.Adapter {
      */
     async createAndUpdateStates(group, data) {
         try {
+            if (this.stopping) {
+                return;
+            }
+            this.markPollProgress(group, 'database');
             if (data) {
                 await this.setStateChangedAsync('info.connection', true, true);
                 this.errorCount = 0;
@@ -1863,6 +1888,10 @@ class AlphaEss extends utils.Adapter {
      * @param setObjectFunc Setter function
      */
     async createStateForAttribute(group, data, alphaAttrName, stateInfo, setObjectFunc) {
+        if (this.stopping) {
+            return;
+        }
+        this.markPollProgress(group, 'creating objects');
         if (stateInfo) {
             // The type checker has a problem with type: stateInfo.type. I have no clue why.
             // All possible types are correct and valid. To get rid of the type checker error, we check for valid types:
@@ -1943,12 +1972,20 @@ class AlphaEss extends utils.Adapter {
                 default:
                     tvalue = value;
             }
-            if (this.config.updateUnchangedStates) {
-                await this.setState(`${group}.${this.osn(stateInfo.id)}`, { val: tvalue, q: 0 }, true);
-            } else {
-                await this.setStateChangedAsync(`${group}.${this.osn(stateInfo.id)}`, { val: tvalue, q: 0 }, true);
-            }
-            stateInfo.lastUpdateTs = Date.now();
+            const id = `${group}.${this.osn(stateInfo.id)}`;
+            await this.queueStateWrite(id, async () => {
+                this.markPollProgress(group, `writing ${id}`);
+                if (this.config.updateUnchangedStates) {
+                    await this.setStateAsync(id, { val: tvalue, q: 0 }, true);
+                } else {
+                    await this.setStateChangedAsync(id, { val: tvalue, q: 0 }, true);
+                }
+                stateInfo.lastUpdateTs = Date.now();
+                this.markPollProgress(group, 'database');
+                if (this.watchDogStale.delete(id)) {
+                    this.log.info(`Watchdog: State ${id} updates resumed`);
+                }
+            });
             this.log.silly(`Received object ${group}.${this.osn(stateInfo.alphaAttrName)} with value ${rawValue}`);
         }
     }
@@ -2017,26 +2054,38 @@ class AlphaEss extends utils.Adapter {
                 const groupStates = groupInfo.states;
                 for (let i = 0; i < groupStates.length; i++) {
                     if (!groupStates[i].isStatic) {
-                        const newState = await this.getStateAsync(`${groupInfo.Group}.${groupStates[i].id}`);
-                        if (newState) {
-                            if (newState.q != q && newState.ack) {
-                                newState.q = q;
-                                this.log.debug(
-                                    `Set state ${groupInfo.Group}.${groupStates[i].id} to val: ${newState.val}; q: ${newState.q}; ack: ${newState.ack}`,
-                                );
-                                await this.setState(`${groupInfo.Group}.${groupStates[i].id}`, newState, true);
-                            } else {
-                                if (!newState.ack) {
-                                    this.log.silly(
-                                        `Set state ${groupInfo.Group}.${groupStates[i].id} NOT to val: ${newState.val}; q: ${newState.q} because ack of this state is ${newState.ack}`,
-                                    );
-                                } else {
-                                    this.log.silly(
-                                        `Set state ${groupInfo.Group}.${groupStates[i].id} NOT to val: ${newState.val}; q: ${newState.q} because quality is unchanged ${newState.q}`,
-                                    );
+                        const id = `${groupInfo.Group}.${groupStates[i].id}`;
+                        await this.queueStateWrite(
+                            id,
+                            async () => {
+                                this.markPollProgress(group, `setting quality for ${id}`);
+                                const newState = await this.getStateAsync(`${groupInfo.Group}.${groupStates[i].id}`);
+                                if (this.stopping && q !== 0x12) {
+                                    return;
                                 }
-                            }
-                        }
+                                if (newState) {
+                                    if (newState.q != q && newState.ack) {
+                                        newState.q = q;
+                                        this.log.debug(
+                                            `Set state ${groupInfo.Group}.${groupStates[i].id} to val: ${newState.val}; q: ${newState.q}; ack: ${newState.ack}`,
+                                        );
+                                        await this.setStateAsync(id, { q, ack: true });
+                                    } else {
+                                        if (!newState.ack) {
+                                            this.log.silly(
+                                                `Set state ${groupInfo.Group}.${groupStates[i].id} NOT to val: ${newState.val}; q: ${newState.q} because ack of this state is ${newState.ack}`,
+                                            );
+                                        } else {
+                                            this.log.silly(
+                                                `Set state ${groupInfo.Group}.${groupStates[i].id} NOT to val: ${newState.val}; q: ${newState.q} because quality is unchanged ${newState.q}`,
+                                            );
+                                        }
+                                    }
+                                }
+                                this.markPollProgress(group, 'database');
+                            },
+                            q === 0x12,
+                        );
                     }
                 }
             }
@@ -2051,51 +2100,241 @@ class AlphaEss extends utils.Adapter {
      * Called to verify if states were fetched in given intervals
      * Set quality to 0x01 if not
      */
-    async watchDog() {
+    watchDog() {
+        if (this.stopping) {
+            return;
+        }
         this.log.debug('Watchdog check ...');
+        const now = Date.now();
+        for (const [id, startedAt] of this.stateOperationStarted) {
+            if (now - startedAt >= WATCHDOG_RESTART_INTERVAL && this.restartAfterStall(`State operation ${id}`)) {
+                return;
+            }
+            if (now - startedAt > PROGRESS_TIMEOUT && !this.stalledStateOperations.has(id)) {
+                this.stalledStateOperations.add(id);
+                this.log.error(
+                    `Watchdog: State operation ${id} pending for ${now - startedAt} ms. Waiting for completion.`,
+                );
+            }
+        }
         for (const gidx of Object.keys(this.getStateInfoList())) {
             const groupInfo = this.getStateInfoList()[gidx];
+            const progress = this.pollProgress.get(groupInfo.Group);
+            if (progress) {
+                if (
+                    now - progress.lastProgressAt >= WATCHDOG_RESTART_INTERVAL &&
+                    this.restartAfterStall(`Group ${groupInfo.Group} (${progress.phase})`)
+                ) {
+                    return;
+                }
+                if (now - progress.lastProgressAt > PROGRESS_TIMEOUT && !progress.stalled) {
+                    progress.stalled = true;
+                    this.log.error(
+                        `Watchdog: Group ${groupInfo.Group} made no progress for ${now - progress.lastProgressAt} ms (${progress.phase}). Waiting for completion.`,
+                    );
+                }
+                if (!progress.warned && now - progress.startedAt > REQUEST_TIMEOUT) {
+                    progress.warned = true;
+                    this.log.warn(
+                        `Watchdog: Group ${groupInfo.Group} processing for ${now - progress.startedAt} ms (${progress.phase})`,
+                    );
+                }
+            }
             const groupStates = groupInfo.states;
             for (let i = 0; i < groupStates.length; i++) {
-                if (groupStates[i].lastUpdateTs && !groupStates[i].isStatic) {
-                    if (Date.now() - groupStates[i].lastUpdateTs > groupInfo.interval * 1000 + REQUEST_TIMEOUT) {
-                        const newState = await this.getStateAsync(`${groupInfo.Group}.${groupStates[i].id}`);
-                        if (newState) {
-                            if (newState.q == 0 && newState.ack) {
-                                // Change quality only if it was OK before
-                                newState.q = 0x01;
-                                this.log.warn(
-                                    `Watchdog: State ${groupInfo.Group}.${groupStates[i].id} not updated for ${Date.now() - groupStates[i].lastUpdateTs} ms`,
-                                );
-                                this.log.debug(
-                                    `Watchdog: Set state ${groupInfo.Group}.${groupStates[i].id} to val: ${newState.val}; q: ${newState.q}`,
-                                );
-                                await this.setState(`${groupInfo.Group}.${groupStates[i].id}`, newState, true);
-                            } else {
-                                if (!newState.ack) {
-                                    this.log.silly(
-                                        `Set state ${groupInfo.Group}.${groupStates[i].id} NOT to val: ${newState.val}; q: ${newState.q} because ack of this state is ${newState.ack}`,
-                                    );
-                                } else {
-                                    this.log.silly(
-                                        `Set state ${groupInfo.Group}.${groupStates[i].id} NOT to val: ${newState.val}; q: ${newState.q} because quality is already not OK: ${newState.q}`,
-                                    );
-                                }
-                            }
-                        } else {
-                            this.log.warn(`Watchdog: State ${groupInfo.Group}.${groupStates[i].id} not found!`);
-                        }
-                    } else {
-                        this.log.silly(
-                            `Watchdog: State ${groupInfo.Group}.${groupStates[i].id} last updated ${Date.now() - groupStates[i].lastUpdateTs} ms ago`,
-                        );
-                    }
+                const stateInfo = groupStates[i];
+                const id = `${groupInfo.Group}.${stateInfo.id}`;
+                const lastUpdateTs = stateInfo.lastUpdateTs;
+                const threshold = groupInfo.interval * 1000 + REQUEST_TIMEOUT;
+                if (
+                    !lastUpdateTs ||
+                    stateInfo.isStatic ||
+                    now - lastUpdateTs <= threshold ||
+                    this.watchDogPending.has(id) ||
+                    this.watchDogStale.has(id)
+                ) {
+                    continue;
                 }
+                this.watchDogPending.add(id);
+                void this.queueStateWrite(id, async () => {
+                    // A polling write queued before this job may already have refreshed the state.
+                    if (stateInfo.lastUpdateTs !== lastUpdateTs || Date.now() - lastUpdateTs <= threshold) {
+                        return;
+                    }
+                    const state = await this.getStateAsync(id);
+                    // Also covers timestamp changes by configuration writes during the read.
+                    const age = Date.now() - lastUpdateTs;
+                    if (this.stopping || stateInfo.lastUpdateTs !== lastUpdateTs || age <= threshold) {
+                        return;
+                    }
+                    if (state && state.q === 0 && state.ack) {
+                        // Preserve the current value and metadata; never write a read snapshot back.
+                        await this.setStateAsync(id, { q: 0x01, ack: true });
+                        if (this.stopping) {
+                            return;
+                        }
+                        this.watchDogStale.add(id);
+                        this.log.warn(`Watchdog: State ${id} not updated for ${age} ms`);
+                    }
+                })
+                    .catch(e => this.log.error(`Watchdog: State ${id}: ${e}`))
+                    .finally(() => this.watchDogPending.delete(id));
             }
         }
     }
 
-    //   lastUpdateTs
+    /**
+     * Serialize polling and quality writes to the same state, including their reads.
+     *
+     * @param {string} id State ID
+     * @param {() => Promise<void>} operation State operation
+     * @param {boolean} duringShutdown Allow shutdown quality writes
+     * @returns {Promise<void>} Completion of this operation
+     */
+    queueStateWrite(id, operation, duringShutdown = false) {
+        const previous = this.stateWrites.get(id) || Promise.resolve();
+        const next = previous
+            .catch(() => {})
+            .then(async () => {
+                if (this.stopping && !duringShutdown) {
+                    return;
+                }
+                this.stateOperationStarted.set(id, Date.now());
+                try {
+                    await operation();
+                } finally {
+                    this.stateOperationStarted.delete(id);
+                    if (this.stalledStateOperations.delete(id) && !this.stopping) {
+                        this.log.info(`Watchdog: State operation ${id} finished after being stalled`);
+                    }
+                }
+            });
+        this.stateWrites.set(id, next);
+        // Use both handlers so cleanup does not create an unhandled rejected promise.
+        const cleanup = () => {
+            if (this.stateWrites.get(id) === next) {
+                this.stateWrites.delete(id);
+            }
+        };
+        void next.then(cleanup, cleanup);
+        return next;
+    }
+
+    /**
+     * @param groupInfo Polling group
+     * @param initialize Set initial state quality
+     */
+    async runGroupPoll(groupInfo, initialize = false) {
+        const group = groupInfo.Group;
+        if (this.stopping || this.pollProgress.has(group)) {
+            return;
+        }
+        const now = Date.now();
+        const progress = { startedAt: now, lastProgressAt: now, phase: 'HTTP request', warned: false, stalled: false };
+        this.pollProgress.set(group, progress);
+        try {
+            if (initialize) {
+                progress.phase = 'initial state quality';
+                await this.setQualityForGroup(group, 0x2);
+                this.markPollProgress(group, 'HTTP request');
+            }
+            if (!this.stopping) {
+                await groupInfo.fnct(group);
+            }
+        } catch (e) {
+            this.log.error(`Polling ${group}: ${e}`);
+            if (!this.wrongCredentials) {
+                this.startGroupTimeout(groupInfo.interval, group);
+            }
+        } finally {
+            this.pollProgress.delete(group);
+            if (progress.warned && !this.stopping) {
+                this.log.info(
+                    `Watchdog: Group ${group} processing completed after ${Date.now() - progress.startedAt} ms`,
+                );
+            }
+        }
+    }
+
+    /**
+     * @param group Group name
+     * @param phase Current processing phase
+     */
+    markPollProgress(group, phase) {
+        const progress = this.pollProgress.get(group);
+        if (progress) {
+            if (progress.stalled && !this.stopping) {
+                this.log.info(`Watchdog: Group ${group} is making progress again`);
+            }
+            progress.stalled = false;
+            progress.lastProgressAt = Date.now();
+            progress.phase = phase;
+        }
+    }
+
+    /** Stop scheduling work before shutdown or recovery. */
+    stopPolling() {
+        this.stopping = true;
+        if (this.watchDogIntervalHandle) {
+            this.clearInterval(this.watchDogIntervalHandle);
+            this.watchDogIntervalHandle = null;
+        }
+        for (const groupInfo of this.getStateInfoList()) {
+            this.stopGroupTimeout(groupInfo.Group);
+            this.stopGroupWriteTimeout(groupInfo.Group);
+        }
+    }
+
+    /**
+     * Persist the cooldown outside the database before requesting a restart.
+     *
+     * @param {string} reason Stalled operation
+     * @returns {boolean} Whether a restart was requested
+     */
+    restartAfterStall(reason) {
+        if (this.stopping || this.watchdogRecoveryDisabled) {
+            return false;
+        }
+        try {
+            const directory = utils.getAbsoluteInstanceDataDir(this);
+            const filename = path.join(directory, 'watchdog-restart.json');
+            if (this.lastWatchdogRestart === null) {
+                try {
+                    const timestamp = JSON.parse(fs.readFileSync(filename, 'utf8'));
+                    if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp < 0) {
+                        throw new Error('Invalid watchdog restart timestamp');
+                    }
+                    this.lastWatchdogRestart = timestamp;
+                } catch (e) {
+                    if (e.code !== 'ENOENT') {
+                        throw e;
+                    }
+                    this.lastWatchdogRestart = 0;
+                }
+            }
+            const now = Date.now();
+            if (now - this.lastWatchdogRestart < WATCHDOG_RESTART_INTERVAL) {
+                return false;
+            }
+            fs.mkdirSync(directory, { recursive: true });
+            // Replace atomically so a partial write cannot reset the cooldown after a crash.
+            fs.writeFileSync(`${filename}.tmp`, JSON.stringify(now), 'utf8');
+            fs.renameSync(`${filename}.tmp`, filename);
+            this.lastWatchdogRestart = now;
+        } catch (e) {
+            this.watchdogRecoveryDisabled = true;
+            this.log.error(
+                `Watchdog: Automatic restart disabled because its cooldown could not be read or saved: ${e}`,
+            );
+            return false;
+        }
+        this.log.error(
+            `Watchdog: ${reason} has made no progress for at least one hour. Restarting adapter (at most once per hour).`,
+        );
+        this.stopPolling();
+        this.restart();
+        return true;
+    }
 
     /**
      * Otimize state name (i.e. remove forbidden characters for ioBroker state names)
