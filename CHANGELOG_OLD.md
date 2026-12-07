@@ -1,4 +1,8 @@
 # Older changes
+## 4.0.0 (2025-11-01)
+
+- (Gaspode) Update dependencies, Node.js version 20 or later is now required
+
 ## 3.0.1 (2024-12-22)
 
 - (Gaspode) Optimizations of reading pseudo-realtime power data for slow systems

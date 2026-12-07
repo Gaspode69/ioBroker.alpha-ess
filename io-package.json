@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "alpha-ess",
-    "version": "4.3.0",
+    "version": "4.4.0",
     "news": {
+      "4.4.0": {
+        "en": "Hardened shutdown for slow or closed database connections with a shared 500 ms time budget and exactly one unload callback; prevented further writes after shutdown and repeated DB-closed errors while preserving best-effort `0x12` quality updates",
+        "de": "Shutdown bei langsamen oder bereits geschlossenen Datenbankverbindungen robuster gemacht. Gemeinsames Zeitlimit von 500 ms und genau ein Aufruf des Unload-Callbacks. Weitere Schreibvorgänge nach dem Shutdown und wiederholte `DB closed`-Fehler verhindert; Qualitätskennzeichen werden nach Möglichkeit weiterhin auf `0x12` gesetzt.",
+        "ru": "Повышена надёжность завершения работы при медленных или уже закрытых соединениях с базой данных. Установлен общий лимит времени 500 мс, callback выгрузки вызывается ровно один раз. Предотвращены дальнейшие операции записи после завершения работы и повторные ошибки `DB closed`; флаги качества по возможности по-прежнему устанавливаются в `0x12`.",
+        "pt": "Melhorada a robustez do encerramento com conexões de banco de dados lentas ou já fechadas. Definido um limite total de 500 ms e garantida uma única chamada ao callback de unload. Evitadas novas gravações após o encerramento e erros repetidos de `DB closed`; os indicadores de qualidade continuam a ser definidos como `0x12` sempre que possível.",
+        "nl": "Afsluiten robuuster gemaakt bij trage of al gesloten databaseverbindingen. Er geldt een totale tijdslimiet van 500 ms en de unload-callback wordt precies één keer aangeroepen. Verdere schrijfbewerkingen na het afsluiten en herhaalde `DB closed`-fouten worden voorkomen; kwaliteitsvlaggen worden waar mogelijk nog steeds op `0x12` gezet.",
+        "fr": "Arrêt rendu plus robuste lorsque les connexions à la base de données sont lentes ou déjà fermées. Limite de temps globale de 500 ms et appel du callback de déchargement exactement une fois. Les écritures après l'arrêt et les erreurs `DB closed` répétées sont évitées ; les indicateurs de qualité restent définis sur `0x12` dans la mesure du possible.",
+        "it": "Reso più robusto l'arresto con connessioni al database lente o già chiuse. Impostato un limite di tempo complessivo di 500 ms e garantita una sola chiamata al callback di unload. Evitate ulteriori scritture dopo l'arresto e ripetuti errori `DB closed`; i flag di qualità continuano a essere impostati su `0x12` quando possibile.",
+        "es": "Mejorada la robustez del cierre con conexiones a la base de datos lentas o ya cerradas. Establecido un límite de tiempo total de 500 ms y garantizada una única llamada al callback de descarga. Evitadas nuevas escrituras tras el cierre y errores `DB closed` repetidos; los indicadores de calidad siguen estableciéndose en `0x12` siempre que sea posible.",
+        "pl": "Zwiększono niezawodność zamykania przy powolnych lub już zamkniętych połączeniach z bazą danych. Wprowadzono łączny limit czasu 500 ms i zapewniono dokładnie jedno wywołanie funkcji zwrotnej unload. Zapobiegnięto dalszym zapisom po zamknięciu i powtarzającym się błędom `DB closed`; flagi jakości nadal są ustawiane na `0x12`, gdy jest to możliwe.",
+        "uk": "Підвищено надійність завершення роботи за повільних або вже закритих з'єднань із базою даних. Установлено загальний ліміт часу 500 мс, функція зворотного виклику unload викликається рівно один раз. Усунено подальші операції запису після завершення роботи та повторні помилки `DB closed`; прапорці якості за можливості й надалі встановлюються в `0x12`.",
+        "zh-cn": "提高了数据库连接缓慢或已关闭时适配器停止流程的可靠性。设置了 500 毫秒的总时间限制，并确保卸载回调仅调用一次。防止停止后的后续写入及重复的 `DB closed` 错误，同时仍尽可能将质量标志设为 `0x12`。"
+      },
       "4.3.0": {
         "en": "Fixed misleading watchdog warnings and competing state writes during slow database operations\nAdded polling progress monitoring and recovery after one hour without progress, with automatic restarts limited to once per hour across process restarts\nAdded `Recent.Battery_power` for API attribute `pbat`",
         "de": "Irreführende Watchdog-Warnungen und Statusmeldungen bei langsamem Datenbankbetrieb behoben\nÜberwachung des Abfragefortschritts und Wiederherstellung nach einer Stunde ohne Fortschritt hinzugefügt.\n`recent.battery_power` für API-Attribut `pbat` hinzugefügt",
@@ -80,19 +93,6 @@
         "pl": "Optymalizacja odczytu danych o mocy pseudorealtime dla powolnych systemów",
         "uk": "Оптимізація даних псевдореального часу для повільних систем",
         "zh-cn": "对慢系统读取伪实时功率数据的优化"
-      },
-      "3.0.0": {
-        "en": "**Breaking Change:** Renamed state \"Charging_period 1_end\" to \"Charging_period_1_end\"\nOptimizations in configuration dialog",
-        "de": "**Breaking Change:** Zustand \"Charging_period 1_end\" wurde zu \"Charging_period_1_end\" umbenannt\nOptimierungen im Konfigurationsdialog",
-        "ru": "**Изменение:** Переименованное состояние \"Charging_period 1_end\" в \"Charging_period_1_end\"\nОптимизация в диалоге конфигурации",
-        "pt": "** Mudança de travagem:*** Renamed estado \"Charging_period 1_end\" para \"Charging_period_1_end\"\nOtimizações na caixa de diálogo de configuração",
-        "nl": "**Breaking Change:** Hernoemde status \"Charging_period1 end\" naar \"Charging_period1_end\"\nOptimalisaties in configuratiedialoog",
-        "fr": "**Modification progressive :** Renommé \"Charging_period 1_end\" en \"Charging_period_1_end\"\nOptimisations dans la boîte de dialogue de configuration",
-        "it": "#Breaking Change # Rinominato stato \"Charging_period 1_end\" a \"Charging_period_1_end\"\nOttimizzazione nella finestra di dialogo di configurazione",
-        "es": "**Breaking Change:** Estado renombrado \"Charging_period 1_end\" a \"Charging_period_1_end\"\nOptimizaciones en el diálogo de configuración",
-        "pl": "* *Break Change:* * Zmiana nazwy państwa \"Charging_period 1_end\" na \"Charging_period_1_end\" \nOptymalizacja w oknie konfiguracji",
-        "uk": "** Зміна маршруту:** Перейменований стан \"Charging_period 1_end\" до \"Charging_period_1_end\"\nОптимізація в діалоговому вікні конфігурації",
-        "zh-cn": "** 产生变化:** 将状态“ Charging_周期1_期末” 改为“ Charging_周期1_期末”\n配置对话框中的优化"
       }
     },
     "titleLang": {

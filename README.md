@@ -132,7 +132,7 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 **All product and company names or logos are trademarks™ or registered® trademarks of their respective holders. Use of them does not imply any affiliation with or endorsement by them or any associated subsidiaries! This personal project is maintained in spare time and has no business goal.**
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 4.4.0 (2026-12-07)
 
 - (Gaspode) Hardened shutdown for slow or closed database connections with a shared 500 ms time budget and exactly one unload callback; prevented further writes after shutdown and repeated DB-closed errors while preserving best-effort `0x12` quality updates
 
@@ -157,10 +157,6 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 ### 4.1.0 (2026-02-14)
 
 - (Gaspode) Read and write Household Current (originally described as wallbox current)
-
-### 4.0.0 (2025-11-01)
-
-- (Gaspode) Update dependencies, Node.js version 20 or later is now required
 
 For older changes, see [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
