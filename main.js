@@ -21,6 +21,8 @@ const REQUEST_TIMEOUT = 20000;
 const WATCHDOG_TIMER = 60000;
 const PROGRESS_TIMEOUT = 5 * 60000;
 const WATCHDOG_RESTART_INTERVAL = 60 * 60000;
+// Leave time for the unload callback within common.stopTimeout (1000 ms).
+const SHUTDOWN_TIMEOUT = 500;
 
 /**
  * Functions and definitions using the Alpha-ESS official "open" API.
@@ -838,8 +840,14 @@ class OpenAPI {
      */
     async getRequest(path, headers) {
         try {
+            if (this.adapter.stopping) {
+                return this.emptyBody;
+            }
             const url = `${OA_BaseURI}/${path}`;
             headers = await this.addAuthHeaders(headers);
+            if (this.adapter.stopping) {
+                return this.emptyBody;
+            }
 
             const res = await axios.get(url, {
                 timeout: REQUEST_TIMEOUT,
@@ -859,8 +867,14 @@ class OpenAPI {
      */
     async postRequest(path, sndBody, headers) {
         try {
+            if (this.adapter.stopping) {
+                return this.emptyBody;
+            }
             const url = `${OA_BaseURI}/${path}`;
             headers = await this.addAuthHeaders(headers);
+            if (this.adapter.stopping) {
+                return this.emptyBody;
+            }
 
             const res = await axios.post(url, sndBody, {
                 timeout: REQUEST_TIMEOUT,
@@ -890,7 +904,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -931,7 +945,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -950,7 +964,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -977,7 +991,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -999,7 +1013,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -1021,7 +1035,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -1048,7 +1062,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -1086,7 +1100,7 @@ class OpenAPI {
                 this.adapter.log.error('No wallbox SN could be found for status request');
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -1107,7 +1121,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Fetching data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         await this.startGroupTimeout(group);
@@ -1132,7 +1146,7 @@ class OpenAPI {
                 await this.handleError(res, group);
             }
         } catch (e) {
-            this.adapter.log.error(`Fetching Wallbox SN: Exception occurred: ${e}`);
+            this.adapter.logOperationError('Fetching Wallbox SN: Exception occurred', e);
             await this.handleError(this.emptyBody, group);
         }
     }
@@ -1181,7 +1195,7 @@ class OpenAPI {
                 this.adapter.log.error(`Internal Error for group ${group}: No requestName found!`);
             }
         } catch (e) {
-            this.adapter.log.error(`Writing data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Writing data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         this.adapter.startGroupTimeout(ReadAfterWriteTimeoutIntervalInS, group);
@@ -1239,7 +1253,7 @@ class OpenAPI {
                 }
             }
         } catch (e) {
-            this.adapter.log.error(`Writing data for group ${group}: Exception occurred: ${e}`);
+            this.adapter.logOperationError(`Writing data for group ${group}: Exception occurred`, e);
             await this.handleError(this.emptyBody, group);
         }
         this.adapter.startGroupTimeout(ReadAfterWriteTimeoutIntervalInS, group);
@@ -1268,7 +1282,13 @@ class OpenAPI {
      * @param group Group name
      */
     async handleError(res, group) {
+        if (this.adapter.stopping) {
+            return;
+        }
         await this.adapter.setStateChangedAsync('info.connection', false, true);
+        if (this.adapter.stopping) {
+            return;
+        }
         this.adapter.errorCount++;
         if (res.data && res.data.code && res.data.code != 0) {
             this.adapter.log.error(`Alpha ESS Api returns an error! Group: ${group}`);
@@ -1419,6 +1439,8 @@ class AlphaEss extends utils.Adapter {
 
         this.watchDogIntervalHandle = null;
         this.stopping = false;
+        this.shutdownDeadline = 0;
+        this.shutdownAborted = false;
         this.stateWrites = new Map();
         this.stateOperationStarted = new Map();
         this.watchDogPending = new Set();
@@ -1440,6 +1462,9 @@ class AlphaEss extends utils.Adapter {
         try {
             // Reset the connection indicator during startup
             await this.setStateChangedAsync('info.connection', false, true);
+            if (this.stopping) {
+                return;
+            }
 
             this.log.debug('Used API:                              Open API');
             this.log.debug(`config appID:                          ${this.config.appID}`);
@@ -1478,11 +1503,21 @@ class AlphaEss extends utils.Adapter {
                 native: {},
             });
 
-            if (await this.isMigrationNecessary()) {
+            if (this.stopping) {
+                return;
+            }
+            const migrate = await this.isMigrationNecessary();
+            if (this.stopping) {
+                return;
+            }
+            if (migrate) {
                 this.log.info('States will be migrated.');
 
                 // Remove no longer supported groups, including the pre-4.2.0 current group.
                 for (const group of ['Settings', 'StatisticsToday', 'Wallbox_Current']) {
+                    if (this.stopping) {
+                        return;
+                    }
                     await this.delObjectAsync(group, { recursive: true });
                 }
             }
@@ -1535,9 +1570,11 @@ class AlphaEss extends utils.Adapter {
             } else {
                 this.log.error("Open API: No appID, appSecret and/or system ID set! Adapter won't fetch any data.");
             }
-            await this.setState('info.version', `${this.version}`, true);
+            if (!this.stopping) {
+                await this.setState('info.version', `${this.version}`, true);
+            }
         } catch (e) {
-            this.log.error(`onReady Exception occurred: ${e}`);
+            this.logOperationError('onReady Exception occurred', e);
         }
     }
 
@@ -1547,17 +1584,84 @@ class AlphaEss extends utils.Adapter {
      * @param callback Callback
      */
     async onUnload(callback) {
+        // Use a native timer: adapter-managed timers may be cleared during unload.
+        let timeout;
+        this.shutdownDeadline = Date.now() + SHUTDOWN_TIMEOUT;
         try {
             this.stopPolling();
-            for (const gidx of Object.keys(this.getStateInfoList())) {
-                const group = this.getStateInfoList()[gidx].Group;
-                await this.setQualityForGroup(group, 0x12);
+            const expired = new Promise(resolve => {
+                timeout = setTimeout(() => {
+                    this.shutdownAborted = true;
+                    this.log.debug('Shutdown quality updates stopped: time budget exhausted');
+                    resolve(undefined);
+                }, SHUTDOWN_TIMEOUT);
+            });
+            const updateQuality = async () => {
+                try {
+                    for (const groupInfo of this.getStateInfoList()) {
+                        if (this.shouldSkipStateOperation(true)) {
+                            break;
+                        }
+                        await this.setQualityForGroup(groupInfo.Group, 0x12);
+                    }
+                } catch (e) {
+                    this.shutdownAborted = true;
+                    if (this.isExpectedShutdownError(e)) {
+                        this.log.debug('Shutdown quality updates stopped: DB closed');
+                    } else {
+                        this.log.error(`Shutdown quality updates failed: ${e}`);
+                    }
+                }
+            };
+            // updateQuality handles late rejections even after the timer wins.
+            await Promise.race([updateQuality(), expired]);
+        } finally {
+            this.shutdownAborted = true;
+            if (timeout) {
+                clearTimeout(timeout);
             }
-
-            callback();
-        } catch {
+            // Only this path calls back, including if the callback itself throws.
             callback();
         }
+    }
+
+    /**
+     * Only the known database-close error is expected, and only while stopping.
+     *
+     * @param {unknown} error Operation error
+     * @returns {boolean} Whether shutdown explains the error
+     */
+    isExpectedShutdownError(error) {
+        return this.stopping && (error instanceof Error ? error.message : String(error)) === 'DB closed';
+    }
+
+    /**
+     * Keep unexpected errors visible, including errors from late completions.
+     *
+     * @param {string} message Error context
+     * @param {unknown} error Operation error
+     */
+    logOperationError(message, error) {
+        if (this.isExpectedShutdownError(error)) {
+            this.shutdownAborted = true;
+            return;
+        }
+        this.log.error(`${message}: ${error}`);
+    }
+
+    /**
+     * Check both before queued work and after reads that may outlive shutdown.
+     *
+     * @param {boolean} duringShutdown Allow shutdown quality updates
+     * @returns {boolean} Whether no further database work should start
+     */
+    shouldSkipStateOperation(duringShutdown = false) {
+        return (
+            this.stopping &&
+            (!duringShutdown ||
+                this.shutdownAborted ||
+                (this.shutdownDeadline > 0 && Date.now() >= this.shutdownDeadline))
+        );
     }
 
     /**
@@ -1567,6 +1671,9 @@ class AlphaEss extends utils.Adapter {
      * @param state state
      */
     onStateChange(id, state) {
+        if (this.stopping) {
+            return;
+        }
         if (state) {
             if (!state.ack) {
                 const lastIdx = id.lastIndexOf('.');
@@ -1779,6 +1886,9 @@ class AlphaEss extends utils.Adapter {
             this.markPollProgress(group, 'database');
             if (data) {
                 await this.setStateChangedAsync('info.connection', true, true);
+                if (this.stopping) {
+                    return;
+                }
                 this.errorCount = 0;
 
                 const idx = new Date().getDate() - 1;
@@ -1787,6 +1897,9 @@ class AlphaEss extends utils.Adapter {
                     const setObjectFunc = (await this.isMigrationNecessary())
                         ? this.setObjectMigrationAsync
                         : this.setObjectNormalAsync;
+                    if (this.stopping) {
+                        return;
+                    }
 
                     // Delete no longer supported states for this group
                     const gidx = this.getStateInfoList().findIndex(i => i.Group == group);
@@ -1794,6 +1907,9 @@ class AlphaEss extends utils.Adapter {
                         const groupStateList = this.getStateInfoList()[gidx].states;
                         const states = await this.getStatesAsync(`${group}.*`);
                         for (const sid in states) {
+                            if (this.stopping) {
+                                return;
+                            }
                             const parts = sid.split('.');
                             const id = parts[parts.length - 1];
                             if (groupStateList.findIndex(i => i.id == id) == -1) {
@@ -1804,6 +1920,9 @@ class AlphaEss extends utils.Adapter {
                     }
 
                     // Create the folder for this group
+                    if (this.stopping) {
+                        return;
+                    }
                     await setObjectFunc(group, {
                         type: 'folder',
                         common: {
@@ -1873,7 +1992,7 @@ class AlphaEss extends utils.Adapter {
                 }
             }
         } catch (e) {
-            this.log.error(`createAndUpdateStates Exception occurred: ${e}`);
+            this.logOperationError('createAndUpdateStates Exception occurred', e);
         }
     }
 
@@ -1915,6 +2034,9 @@ class AlphaEss extends utils.Adapter {
                     },
                     native: {},
                 });
+                if (this.stopping) {
+                    return;
+                }
                 this.log.debug(`Created object ${group}.${this.osn(stateInfo.alphaAttrName)}`);
                 if (stateInfo.writeable) {
                     await this.subscribeStatesAsync(`${group}.${stateInfo.id}`);
@@ -1941,6 +2063,9 @@ class AlphaEss extends utils.Adapter {
      * @param idx Index of attribute
      */
     async setValueForAttribute(group, rawValue, stateInfo, idx) {
+        if (this.stopping) {
+            return;
+        }
         if (stateInfo) {
             let value = '';
             if (stateInfo.dayIndex) {
@@ -1979,6 +2104,9 @@ class AlphaEss extends utils.Adapter {
                     await this.setStateAsync(id, { val: tvalue, q: 0 }, true);
                 } else {
                     await this.setStateChangedAsync(id, { val: tvalue, q: 0 }, true);
+                }
+                if (this.stopping) {
+                    return;
                 }
                 stateInfo.lastUpdateTs = Date.now();
                 this.markPollProgress(group, 'database');
@@ -2047,12 +2175,16 @@ class AlphaEss extends utils.Adapter {
      * @param q Qualifier
      */
     async setQualityForGroup(group, q) {
+        const duringShutdown = q === 0x12;
         try {
             const gidx = this.getStateInfoList().findIndex(i => i.Group == group);
             if (gidx >= 0) {
                 const groupInfo = this.getStateInfoList()[gidx];
                 const groupStates = groupInfo.states;
                 for (let i = 0; i < groupStates.length; i++) {
+                    if (this.shouldSkipStateOperation(duringShutdown)) {
+                        return;
+                    }
                     if (!groupStates[i].isStatic) {
                         const id = `${groupInfo.Group}.${groupStates[i].id}`;
                         await this.queueStateWrite(
@@ -2060,7 +2192,7 @@ class AlphaEss extends utils.Adapter {
                             async () => {
                                 this.markPollProgress(group, `setting quality for ${id}`);
                                 const newState = await this.getStateAsync(`${groupInfo.Group}.${groupStates[i].id}`);
-                                if (this.stopping && q !== 0x12) {
+                                if (this.shouldSkipStateOperation(duringShutdown)) {
                                     return;
                                 }
                                 if (newState) {
@@ -2084,12 +2216,18 @@ class AlphaEss extends utils.Adapter {
                                 }
                                 this.markPollProgress(group, 'database');
                             },
-                            q === 0x12,
+                            duringShutdown,
                         );
                     }
                 }
             }
         } catch (e) {
+            if (duringShutdown && this.stopping) {
+                throw e;
+            }
+            if (this.isExpectedShutdownError(e)) {
+                return;
+            }
             this.log.error(`setQualityForGroup Exception occurred: ${e}`);
             this.log.info(`Group: ${group}`);
             return null;
@@ -2177,7 +2315,11 @@ class AlphaEss extends utils.Adapter {
                         this.log.warn(`Watchdog: State ${id} not updated for ${age} ms`);
                     }
                 })
-                    .catch(e => this.log.error(`Watchdog: State ${id}: ${e}`))
+                    .catch(e => {
+                        if (!this.isExpectedShutdownError(e)) {
+                            this.log.error(`Watchdog: State ${id}: ${e}`);
+                        }
+                    })
                     .finally(() => this.watchDogPending.delete(id));
             }
         }
@@ -2196,12 +2338,19 @@ class AlphaEss extends utils.Adapter {
         const next = previous
             .catch(() => {})
             .then(async () => {
-                if (this.stopping && !duringShutdown) {
+                if (this.shouldSkipStateOperation(duringShutdown)) {
                     return;
                 }
                 this.stateOperationStarted.set(id, Date.now());
                 try {
                     await operation();
+                } catch (e) {
+                    if (this.isExpectedShutdownError(e)) {
+                        // Includes operations started before unload. Do not retry
+                        // quality updates against the same closed connection.
+                        this.shutdownAborted = true;
+                    }
+                    throw e;
                 } finally {
                     this.stateOperationStarted.delete(id);
                     if (this.stalledStateOperations.delete(id) && !this.stopping) {
@@ -2242,7 +2391,9 @@ class AlphaEss extends utils.Adapter {
                 await groupInfo.fnct(group);
             }
         } catch (e) {
-            this.log.error(`Polling ${group}: ${e}`);
+            if (!this.isExpectedShutdownError(e)) {
+                this.log.error(`Polling ${group}: ${e}`);
+            }
             if (!this.wrongCredentials) {
                 this.startGroupTimeout(groupInfo.interval, group);
             }

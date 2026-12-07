@@ -400,6 +400,305 @@ describe('Watchdog and delayed database operations', () => {
         assert.equal(otherAdapter.restartAfterStall('test operation'), true);
     });
 
+    describe('Shutdown regression contract', () => {
+        // Acceptance bound, not a controller timeout: the proposed 500 ms budget
+        // must finish within this bound, including waiting for queued operations.
+        const shutdownBound = 1000;
+        let callback;
+        let groups;
+
+        beforeEach(() => {
+            callback = sinon.spy();
+            // Use two real group definitions, with a small deterministic state set.
+            groups = adapter.getStateInfoList().slice(0, 2).map(info => ({
+                ...info,
+                states: info.states.slice(0, 2).map(state => ({ ...state, isStatic: false })),
+            }));
+            sinon.stub(adapter, 'getStateInfoList').returns(groups);
+            adapter.states.clear();
+            for (const info of groups) {
+                for (const state of info.states) {
+                    adapter.states.set(`${info.Group}.${state.id}`, {
+                        val: 7, q: 0, ack: true, ts: 1000, lc: 900,
+                    });
+                }
+            }
+            // A real database read returns a snapshot, not the stored object itself.
+            adapter.getStateAsync = async key => {
+                adapter.reads++;
+                const state = adapter.states.get(key);
+                return state ? { ...state } : null;
+            };
+            group = groups[0];
+            stateInfo = group.states[0];
+            id = `${group.Group}.${stateInfo.id}`;
+        });
+
+        const noisyMessages = () => adapter.messages.filter(entry =>
+            entry.level === 'warn' || entry.level === 'error');
+
+        it('sets shutdown quality while preserving values and metadata', async () => {
+            await adapter.onUnload(callback);
+            assert.equal(callback.callCount, 1);
+            assert.equal(adapter.writes.length, 4);
+            for (const state of adapter.states.values()) {
+                assert.deepEqual(state, { val: 7, q: 0x12, ack: true, ts: 1000, lc: 900 });
+            }
+            assert.equal(noisyMessages().length, 0);
+        });
+
+        it('leaves static, missing, unacknowledged and already marked states untouched', async () => {
+            group.states[0].isStatic = true;
+            adapter.states.get(`${group.Group}.${group.states[1].id}`).ack = false;
+            adapter.states.delete(`${groups[1].Group}.${groups[1].states[0].id}`);
+            adapter.states.get(`${groups[1].Group}.${groups[1].states[1].id}`).q = 0x12;
+            await adapter.onUnload(callback);
+            assert.equal(callback.callCount, 1);
+            assert.equal(adapter.writes.length, 0);
+        });
+
+        it('stops polling timers and prevents them from being restarted', async () => {
+            adapter.watchDogIntervalHandle = adapter.setInterval(adapter.watchDogFunction, 100);
+            adapter.startGroupTimeout(10, group.Group);
+            adapter.startGroupWriteTimeout(10, group.Group, {}, stateInfo);
+            await adapter.onUnload(callback);
+            adapter.startGroupTimeout(10, group.Group);
+            adapter.startGroupWriteTimeout(10, group.Group, {}, stateInfo);
+            assert.equal(adapter.stopping, true);
+            assert.equal(adapter.watchDogIntervalHandle, null);
+            assert.equal(clock.countTimers(), 0);
+        });
+
+        it('propagates a shutdown quality failure to its caller', async () => {
+            const failure = new Error('DB closed');
+            adapter.getStateAsync = async () => { throw failure; };
+            adapter.stopPolling();
+            await assert.rejects(adapter.setQualityForGroup(group.Group, 0x12), error => error === failure);
+        });
+
+        for (const stage of ['read', 'write']) {
+            it(`stops all groups after DB closed during a ${stage}`, async () => {
+                const operation = sinon.stub(adapter, stage === 'read' ? 'getStateAsync' : 'setStateAsync');
+                operation.rejects(new Error('DB closed'));
+                await adapter.onUnload(callback);
+                assert.equal(callback.callCount, 1);
+                assert.equal(operation.callCount, 1, 'must not try another state or group');
+            });
+
+            it(`does not warn or error for expected DB closed during a ${stage}`, async () => {
+                sinon.stub(adapter, stage === 'read' ? 'getStateAsync' : 'setStateAsync')
+                    .rejects(new Error('DB closed'));
+                await adapter.onUnload(callback);
+                assert.deepEqual(noisyMessages(), []);
+                assert.equal(callback.callCount, 1);
+            });
+        }
+
+        it('discards queued normal writes and marks quality after an active write', async () => {
+            const write = deferred();
+            const original = adapter.setStateChangedAsync.bind(adapter);
+            adapter.setStateChangedAsync = async (...args) => {
+                await write.promise;
+                await original(...args);
+            };
+            const active = adapter.setValueForAttribute(group.Group, 42, stateInfo, 0);
+            await clock.tickAsync(0);
+            const queued = adapter.setValueForAttribute(group.Group, 99, stateInfo, 0);
+            const unload = adapter.onUnload(callback);
+            await clock.tickAsync(0);
+            assert.equal(callback.callCount, 0);
+            write.resolve();
+            await Promise.all([active, queued, unload]);
+            assert.equal(adapter.states.get(id).val, 42);
+            assert.equal(adapter.states.get(id).q, 0x12);
+            assert.deepEqual(adapter.writes.filter(entry => entry.id === id).map(entry => entry.value.q), [0, 0x12]);
+            assert.equal(callback.callCount, 1);
+        });
+
+        for (const stage of ['read', 'write', 'predecessor']) {
+            it(`bounds shutdown even with a permanently pending ${stage}`, async () => {
+                const pending = deferred();
+                if (stage === 'predecessor') {
+                    void adapter.queueStateWrite(id, () => pending.promise);
+                    await clock.tickAsync(0);
+                } else {
+                    sinon.stub(adapter, stage === 'read' ? 'getStateAsync' : 'setStateAsync')
+                        .returns(pending.promise);
+                }
+                const unload = adapter.onUnload(callback);
+                await clock.tickAsync(shutdownBound);
+                assert.equal(callback.callCount, 1, 'callback must not wait for the pending DB operation');
+                await unload;
+                assert.equal(noisyMessages().length, 0);
+            });
+        }
+
+        it('uses one total budget rather than a fresh timeout for each state', async () => {
+            const original = adapter.getStateAsync.bind(adapter);
+            adapter.getStateAsync = async key => {
+                await new Promise(resolve => setTimeout(resolve, 400));
+                return original(key);
+            };
+            const unload = adapter.onUnload(callback);
+            await clock.tickAsync(shutdownBound);
+            assert.equal(callback.callCount, 1);
+            await unload;
+        });
+
+        it('does not continue writes after a timed out read eventually resolves', async () => {
+            const read = deferred();
+            sinon.stub(adapter, 'getStateAsync').onFirstCall().returns(read.promise);
+            const unload = adapter.onUnload(callback);
+            await clock.tickAsync(shutdownBound);
+            const readsBeforeCompletion = adapter.getStateAsync.callCount;
+            read.resolve({ val: 7, q: 0, ack: true });
+            await unload;
+            await clock.tickAsync(0);
+            assert.equal(adapter.writes.length, 0, 'late read must not start a write');
+            assert.equal(adapter.getStateAsync.callCount, readsBeforeCompletion, 'must not start another read');
+            assert.equal(callback.callCount, 1);
+        });
+
+        it('handles a late rejection quietly and calls the callback only once', async () => {
+            const write = deferred();
+            const operation = sinon.stub(adapter, 'setStateAsync').returns(write.promise);
+            const unload = adapter.onUnload(callback);
+            await clock.tickAsync(shutdownBound);
+            write.reject(new Error('DB closed'));
+            await unload;
+            await clock.tickAsync(0);
+            assert.equal(callback.callCount, 1);
+            assert.equal(operation.callCount, 1);
+            assert.equal(noisyMessages().length, 0);
+        });
+
+        it('does not start queued shutdown work when a predecessor finishes after the budget', async () => {
+            const predecessor = deferred();
+            const active = adapter.queueStateWrite(id, () => predecessor.promise);
+            await clock.tickAsync(0);
+            const unload = adapter.onUnload(callback);
+            await clock.tickAsync(shutdownBound);
+            predecessor.resolve();
+            await Promise.all([active, unload]);
+            await clock.tickAsync(0);
+            assert.equal(adapter.reads, 0);
+            assert.equal(adapter.writes.length, 0);
+            assert.equal(callback.callCount, 1);
+            assert.equal(adapter.stateWrites.size, 0);
+        });
+
+        it('does not overwrite shutdown quality with a normal quality read already in progress', async () => {
+            const read = deferred();
+            const original = adapter.getStateAsync.bind(adapter);
+            sinon.stub(adapter, 'getStateAsync').callsFake(original).onFirstCall().returns(read.promise);
+            const quality = adapter.setQualityForGroup(group.Group, 2);
+            await clock.tickAsync(0);
+            const unload = adapter.onUnload(callback);
+            read.resolve({ val: 7, q: 0, ack: true });
+            await Promise.all([quality, unload]);
+            assert.ok(adapter.writes.every(entry => entry.value.q === 0x12));
+            assert.equal(adapter.states.get(id).q, 0x12);
+            assert.equal(callback.callCount, 1);
+        });
+
+        it('does not invoke a throwing callback twice', async () => {
+            const throwingCallback = sinon.stub().throws(new Error('callback failed'));
+            // The test only constrains invocation count, not propagation of callback errors.
+            await adapter.onUnload(throwingCallback).catch(() => {});
+            assert.equal(throwingCallback.callCount, 1);
+        });
+
+        it('handles DB closed from a watchdog read already running at shutdown quietly', async () => {
+            const read = deferred();
+            adapter.getStateAsync = () => read.promise;
+            adapter.watchDog();
+            await clock.tickAsync(0);
+            adapter.stopPolling();
+            read.reject(new Error('DB closed'));
+            await clock.tickAsync(0);
+            assert.equal(adapter.writes.length, 0);
+            assert.equal(adapter.watchDogPending.size, 0);
+            assert.equal(noisyMessages().length, 0);
+        });
+
+        it('still reports DB closed during normal quality processing', async () => {
+            adapter.getStateAsync = async () => { throw new Error('DB closed'); };
+            await adapter.setQualityForGroup(group.Group, 2);
+            assert.equal(adapter.stopping, false);
+            assert.ok(adapter.messages.some(entry => entry.level === 'error' && /DB closed/.test(entry.message)));
+        });
+
+        it('still reports unexpected shutdown failures', async () => {
+            adapter.getStateAsync = async () => { throw new Error('unexpected state serialization failure'); };
+            await adapter.onUnload(callback);
+            assert.equal(callback.callCount, 1);
+            assert.ok(adapter.messages.some(entry =>
+                entry.level === 'error' && /unexpected state serialization failure/.test(entry.message)));
+        });
+
+        it('stops startup database work if shutdown begins during its first write', async () => {
+            const write = deferred();
+            sinon.stub(adapter, 'setStateChangedAsync').returns(write.promise);
+            const createObject = sinon.spy(adapter, 'setObjectNotExistsAsync');
+            const ready = adapter.onReady();
+            adapter.stopPolling();
+            write.resolve();
+            await ready;
+            assert.equal(createObject.callCount, 0);
+            assert.equal(adapter.reads, 0);
+        });
+
+        it('does not start connection writes from API error handling during shutdown', async () => {
+            const write = sinon.spy(adapter, 'setStateChangedAsync');
+            adapter.stopPolling();
+            await adapter.openApi.handleError({ data: {} }, group.Group);
+            assert.equal(write.callCount, 0);
+            assert.equal(adapter.reads, 0);
+            assert.equal(noisyMessages().length, 0);
+        });
+
+        for (const message of ['DB closed', 'unexpected write failure']) {
+            it(`handles a late polling write rejection correctly: ${message}`, async () => {
+                const write = deferred();
+                sinon.stub(adapter, 'setStateChangedAsync').returns(write.promise);
+                const poll = adapter.createAndUpdateStates(group.Group, { ppv: 42 });
+                adapter.stopPolling();
+                write.reject(new Error(message));
+                await poll;
+                assert.equal(adapter.reads, 0);
+                assert.equal(noisyMessages().length, message === 'DB closed' ? 0 : 1);
+            });
+        }
+
+        it('stops shutdown quality work when an active watchdog operation reports DB closed', async () => {
+            const read = deferred();
+            const reads = sinon.stub(adapter, 'getStateAsync').returns(read.promise);
+            adapter.watchDog();
+            await clock.tickAsync(0);
+            const unload = adapter.onUnload(callback);
+            read.reject(new Error('DB closed'));
+            await clock.tickAsync(0);
+            await unload;
+            assert.equal(reads.callCount, 1);
+            assert.equal(adapter.writes.length, 0);
+            assert.equal(callback.callCount, 1);
+            assert.equal(noisyMessages().length, 0);
+        });
+
+        it('still reports unexpected errors arriving after the shutdown timeout', async () => {
+            const read = deferred();
+            sinon.stub(adapter, 'getStateAsync').returns(read.promise);
+            const unload = adapter.onUnload(callback);
+            await clock.tickAsync(shutdownBound);
+            await unload;
+            read.reject(new Error('unexpected late read failure'));
+            await clock.tickAsync(0);
+            assert.equal(callback.callCount, 1);
+            assert.equal(noisyMessages().length, 1);
+            assert.match(noisyMessages()[0].message, /unexpected late read failure/);
+        });
+    });
+
     for (const failure of ['read', 'write', 'rename', 'invalid timestamp']) {
         it(`disables automatic restarts if the cooldown cannot be trusted: ${failure}`, async () => {
             const restartFile = path.join('mock-data', adapter.namespace, 'watchdog-restart.json');

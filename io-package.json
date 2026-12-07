@@ -139,6 +139,7 @@
     "readme": "https://github.com/Gaspode69/ioBroker.alpha-ess/blob/main/README.md",
     "loglevel": "info",
     "mode": "daemon",
+    "stopTimeout": 1000,
     "type": "energy",
     "tier": 2,
     "compact": true,

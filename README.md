@@ -132,6 +132,10 @@ When reporting a problem, include the adapter version, Node.js and js-controller
 **All product and company names or logos are trademarks™ or registered® trademarks of their respective holders. Use of them does not imply any affiliation with or endorsement by them or any associated subsidiaries! This personal project is maintained in spare time and has no business goal.**
 
 ## Changelog
+### **WORK IN PROGRESS**
+
+- (Gaspode) Hardened shutdown for slow or closed database connections with a shared 500 ms time budget and exactly one unload callback; prevented further writes after shutdown and repeated DB-closed errors while preserving best-effort `0x12` quality updates
+
 ### 4.3.0 (2026-12-06)
 
 - (Gaspode) Fixed misleading watchdog warnings and competing state writes during slow database operations
